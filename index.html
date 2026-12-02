@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101014" />
+  <title>micro:bit painter</title>
+  <style>
+    :root {
+      --bg: #101014;
+      --ink: #f3f1ec;
+      --muted: #9a978f;
+      --board: #141414;
+      --blue: #2f82ee;
+      --gold: #e2c14a;
+      --led-off: #d2cdc6;
+      --led-on: #ff3a2f;
+      --led-on-hot: #ffd0a8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    }
+
+    body {
+      padding: 20px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: min(100%, 440px);
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
+      font-weight: 650;
+    }
+
+    p.lede {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+
+    code {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.9em;
+    }
+
+    .board-wrap {
+      width: min(100%, 440px);
+      filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.45));
+    }
+
+    .board {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 520 / 436;
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hw-btn {
+      position: absolute;
+      width: 11.2%;
+      aspect-ratio: 1;
+      border: 0;
+      padding: 0;
+      background: linear-gradient(160deg, #b4b4b4, #8a8a8a 48%, #6c6c6c);
+      border-radius: 18%;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 2px 0 #333;
+      cursor: pointer;
+    }
+
+    .hw-btn::after {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      background: #0b0b0b;
+      border-radius: 50%;
+    }
+
+    .hw-btn:active { transform: scale(0.96); }
+    .hw-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+    .btn-a { top: 39%; left: 5.6%; }
+    .btn-b { top: 39%; right: 5.6%; }
+
+    .leds {
+      position: absolute;
+      top: 28%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40%;
+      height: 40%;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      touch-action: none;
+    }
+
+    .led {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .led i {
+      display: block;
+      width: 32%;
+      height: 56%;
+      border-radius: 3px;
+      background: var(--led-off);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2);
+      pointer-events: none;
+    }
+
+    .led[aria-pressed="true"] i {
+      background: radial-gradient(circle at 40% 30%, var(--led-on-hot), var(--led-on) 58%);
+      box-shadow:
+        0 0 8px 2px rgba(255, 58, 47, 0.9),
+        0 0 18px 6px rgba(255, 58, 47, 0.38);
+    }
+
+    .led:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: -4px;
+      border-radius: 6px;
+    }
+
+    .panel {
+      width: min(100%, 440px);
+      margin-top: 20px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .toolbar button,
+    .copy {
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+      min-height: 44px;
+    }
+
+    .toolbar button {
+      flex: 1;
+      background: #232329;
+      color: var(--ink);
+    }
+
+    .toolbar button:active { background: #2e2e36; }
+    .toolbar button:focus-visible,
+    .copy:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+    .code-card {
+      background: #1a1a20;
+      border: 1px solid #2c2c34;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px 14px 8px;
+      overflow-x: auto;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #e8e4d9;
+      white-space: pre;
+      word-break: normal;
+      overflow-wrap: normal;
+    }
+
+    .copy {
+      width: calc(100% - 16px);
+      margin: 0 8px 8px;
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .copy:active { filter: brightness(0.92); }
+    .copy.copied { background: #1f9d55; }
+
+    .hint {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>micro:bit painter</h1>
+    <p class="lede">Tap the LEDs to paint a 5×5 image, then copy MicroPython for <code>display.show</code>.</p>
+  </header>
+
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <svg class="face" viewBox="0 0 520 436" aria-hidden="true">
+        <defs>
+          <pattern id="gstripes" width="6" height="80" patternUnits="userSpaceOnUse">
+            <rect width="3" height="80" fill="#e2c14a"/>
+            <rect x="3" width="3" height="80" fill="#c9a62e"/>
+          </pattern>
+          <clipPath id="body">
+            <rect x="0" y="12" width="520" height="424" rx="52"/>
+          </clipPath>
+        </defs>
+
+        <rect x="238" y="1" width="44" height="18" rx="3" fill="#b0b0b0"/>
+        <rect x="247" y="5" width="26" height="7" rx="1.2" fill="#6e6e6e"/>
+
+        <rect x="0" y="12" width="520" height="424" rx="52" fill="#141414"/>
+
+        <g clip-path="url(#body)">
+          <polygon fill="#2f82ee" points="0,44 0,176 86,44 138,12 0,12"/>
+          <polygon fill="#141414" points="86,44 172,12 96,12"/>
+          <polygon fill="#2f82ee" points="176,12 244,12 204,54"/>
+        </g>
+
+        <rect x="224" y="70" width="72" height="44" rx="22" fill="none" stroke="#2f82ee" stroke-width="5"/>
+        <circle cx="245" cy="92" r="6.5" fill="#2f82ee"/>
+        <circle cx="275" cy="92" r="6.5" fill="#2f82ee"/>
+
+        <polygon fill="#2f82ee" points="30,226 30,266 70,266"/>
+        <text x="38" y="259" fill="#fff" font-size="18" font-weight="800" font-family="system-ui,sans-serif">A</text>
+        <polygon fill="#2f82ee" points="398,148 432,148 432,182"/>
+        <text x="410" y="166" fill="#fff" font-size="18" font-weight="800" font-family="system-ui,sans-serif">B</text>
+
+        <circle cx="86" cy="248" r="3.2" fill="#2a2a2a"/>
+        <circle cx="434" cy="248" r="3.2" fill="#2a2a2a"/>
+
+        <g clip-path="url(#body)">
+          <rect x="0" y="364" width="520" height="72" fill="url(#gstripes)"/>
+        </g>
+
+        <g fill="url(#gstripes)">
+          <path d="M44 354 a26 26 0 0 1 52 0 v22 h-52z"/>
+          <path d="M139 354 a26 26 0 0 1 52 0 v22 h-52z"/>
+          <path d="M234 354 a26 26 0 0 1 52 0 v22 h-52z"/>
+          <path d="M329 354 a26 26 0 0 1 52 0 v22 h-52z"/>
+          <path d="M424 354 a26 26 0 0 1 52 0 v22 h-52z"/>
+        </g>
+        <g fill="#141414">
+          <circle cx="70" cy="374" r="23"/>
+          <circle cx="165" cy="374" r="23"/>
+          <circle cx="260" cy="374" r="23"/>
+          <circle cx="355" cy="374" r="23"/>
+          <circle cx="450" cy="374" r="23"/>
+        </g>
+        <g fill="#111" font-size="17" font-weight="800" font-family="system-ui,sans-serif" text-anchor="middle">
+          <text x="70" y="418">0</text>
+          <text x="165" y="418">1</text>
+          <text x="260" y="418">2</text>
+          <text x="355" y="418">3V</text>
+          <text x="450" y="418">GND</text>
+        </g>
+      </svg>
+
+      <button class="hw-btn btn-a" id="clearBtn" title="Clear all LEDs" aria-label="Clear all LEDs"></button>
+      <button class="hw-btn btn-b" id="invertBtn" title="Invert LEDs" aria-label="Invert LEDs"></button>
+      <div class="leds" id="leds" role="grid" aria-label="micro:bit LED display"></div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="toolbar">
+      <button type="button" id="clearText">Clear</button>
+      <button type="button" id="invertText">Invert</button>
+    </div>
+    <div class="code-card">
+      <pre id="code" tabindex="0"></pre>
+      <button type="button" class="copy" id="copyBtn">Copy code</button>
+    </div>
+    <p class="hint">A clears · B inverts · drag across LEDs to paint</p>
+  </section>
+
+  <script>
+    const SIZE = 5;
+    const ledsEl = document.getElementById("leds");
+    const codeEl = document.getElementById("code");
+    const copyBtn = document.getElementById("copyBtn");
+
+    const pixels = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+    const buttons = [];
+
+    let painting = false;
+    let paintValue = 1;
+
+    function imageLines(grid) {
+      return grid.map((row) => row.map((cell) => (cell ? "9" : "0")).join(""));
+    }
+
+    function toPython(grid) {
+      const lines = imageLines(grid);
+      const quoted = lines.map((line, i) => {
+        const suffix = i < lines.length - 1 ? ":" : "";
+        return `    "${line}${suffix}"`;
+      });
+      return `from microbit import *\n\ndisplay.show(Image(\n${quoted.join("\n")}\n))`;
+    }
+
+    function renderCode() {
+      codeEl.textContent = toPython(pixels);
+    }
+
+    function setPixel(r, c, value) {
+      pixels[r][c] = value;
+      const btn = buttons[r * SIZE + c];
+      btn.setAttribute("aria-pressed", value ? "true" : "false");
+      btn.setAttribute(
+        "aria-label",
+        `LED row ${r + 1} column ${c + 1}, ${value ? "on" : "off"}`
+      );
+      renderCode();
+    }
+
+    function paintAt(el) {
+      if (!el || !el.dataset.row) return;
+      const r = Number(el.dataset.row);
+      const c = Number(el.dataset.col);
+      if (pixels[r][c] !== paintValue) setPixel(r, c, paintValue);
+    }
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "led";
+        btn.dataset.row = String(r);
+        btn.dataset.col = String(c);
+        btn.setAttribute("role", "gridcell");
+        btn.setAttribute("aria-pressed", "false");
+        btn.setAttribute("aria-label", `LED row ${r + 1} column ${c + 1}, off`);
+        btn.innerHTML = "<i></i>";
+        ledsEl.appendChild(btn);
+        buttons.push(btn);
+      }
+    }
+
+    ledsEl.addEventListener("pointerdown", (event) => {
+      const btn = event.target.closest(".led");
+      if (!btn) return;
+      event.preventDefault();
+      painting = true;
+      ledsEl.setPointerCapture(event.pointerId);
+      const r = Number(btn.dataset.row);
+      const c = Number(btn.dataset.col);
+      paintValue = pixels[r][c] ? 0 : 1;
+      setPixel(r, c, paintValue);
+    });
+
+    ledsEl.addEventListener("pointermove", (event) => {
+      if (!painting) return;
+      const el = document.elementFromPoint(event.clientX, event.clientY);
+      paintAt(el && el.closest ? el.closest(".led") : null);
+    });
+
+    function stopPaint() {
+      painting = false;
+    }
+
+    ledsEl.addEventListener("pointerup", stopPaint);
+    ledsEl.addEventListener("pointercancel", stopPaint);
+    window.addEventListener("pointerup", stopPaint);
+
+    function clearAll() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) setPixel(r, c, 0);
+      }
+    }
+
+    function invertAll() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) setPixel(r, c, pixels[r][c] ? 0 : 1);
+      }
+    }
+
+    document.getElementById("clearBtn").addEventListener("click", clearAll);
+    document.getElementById("clearText").addEventListener("click", clearAll);
+    document.getElementById("invertBtn").addEventListener("click", invertAll);
+    document.getElementById("invertText").addEventListener("click", invertAll);
+
+    async function copyCode() {
+      const text = toPython(pixels);
+      copyBtn.textContent = "Copied";
+      copyBtn.classList.add("copied");
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          throw new Error("clipboard unavailable");
+        }
+        await Promise.race([
+          navigator.clipboard.writeText(text),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("clipboard timeout")), 400)
+          ),
+        ]);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(codeEl);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand("copy");
+        selection.removeAllRanges();
+      }
+      setTimeout(() => {
+        copyBtn.textContent = "Copy code";
+        copyBtn.classList.remove("copied");
+      }, 1400);
+    }
+
+    copyBtn.addEventListener("click", copyCode);
+
+    renderCode();
+    window.toPython = toPython;
+    window.imageLines = imageLines;
+    window.__pixels = pixels;
+  </script>
+</body>
+</html>
